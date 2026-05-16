@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>משחק מילים</title>
+</head>
+
+<body style="font-family:Arial;text-align:center;background:#3a7bd5;color:white">
+
+<h1>🎮 משחק מילים</h1>
+
+<div>ניקוד: <span id="score">0</span></div>
+<br>
+
+<div id="word" style="font-size:30px;"></div>
+<br>
+
+<div id="answers"></div>
+
+<script>
+const words = [
+    { en: "dog", he: "כלב" },
+    { en: "cat", he: "חתול" },
+    { en: "car", he: "אוטו" },
+    { en: "house", he: "בית" }
+];
+
+let current;
+
+function newQuestion() {
+    current = words[Math.floor(Math.random() * words.length)];
+    document.getElementById("word").innerText = current.en;
+
+    let options = [current.he];
+
+    while (options.length < 4) {
+        let w = words[Math.floor(Math.random() * words.length)].he;
+        if (!options.includes(w)) options.push(w);
+    }
+
+    options.sort(() => Math.random() - 0.5);
+
+    let html = "";
+
+    options.forEach(opt => {
