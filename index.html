@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+<meta charset="UTF-8">
+<title>משחק מילים PRO</title>
+
+<style>
+body {
+    font-family: Arial;
+    direction: rtl;
+    margin: 0;
+    background: linear-gradient(135deg, #6dd5fa, #2980b9);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+/* ❤️ חיים */
+.lives {
+    position: absolute;
+    top: 10px;
+    width: 100%;
+    text-align: center;
+    font-size: 30px;
+    color: white;
+    font-weight: bold;
+}
+
+/* 🏆 שיא בולט */
+.highscore {
+    position: absolute;
+    top: 70px;
+    left: 20px;
+    color: #ffd700;
+    font-weight: bold;
+    font-size: 26px;
+}
+
+/* 🎯 קופסה */
+.container {
+    background: white;
+    color: black;
+    padding: 25px;
+    border-radius: 20px;
+    width: 360px;
+    text-align: center;
+}
+
+.word {
+    font-size: 32px;
+    margin: 20px;
+    font-weight: bold;
+}
+
+.answers {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.answer-btn {
+    padding: 15px;
+    font-size: 18px;
+    border-radius: 12px;
+    border: 2px solid #ddd;
+    background: #f9f9f9;
+    cursor: pointer;
+}
+
+.correct {
+    border-color: #4CAF50;
+    background: #e8f5e9;
+}
+
+.wrong {
+    border-color: #e53935;
+    background: #ffebee;
+}
+
+.timer {
+    height: 6px;
+    background: #4CAF50;
+    margin-bottom: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="lives" id="livesDisplay"></div>
+
+<div class="highscore">
+🏆 שיא: <span id="highscore">0</span>
+</div>
+
+<div class="container" id="game">
+
+<div class="timer" id="timer"></div>
+
+<h2>🎯 תרגום מאנגלית</h2>
+
+<div>ניקוד: <span id="score">0</span></div>
+
+<div class="word" id="word"></div>
+
+<div id="answers" class="answers"></div>
+
+</div>
+
+<script>
+// 📚 מילים
+const words = [
+    {en:"Butterfly",he:"פרפר"},
+    {en:"Cute",he:"חמוד"},
+    {en:"Feet",he:"כפות רגליים"},
+    {en:"Hour",he:"שעה"},
+    {en:"Interesting",he:"מעניין"},
+    {en:"Minute",he:"דקה"},
+    {en:"Scary",he:"מפחיד"},
+    {en:"Storm",he:"סערה"},
+    {en:"Sweet",he:"מתוק"},
+    {en:"Taste",he:"טעם"},
+    {en:"Teeth",he:"שיניים"},
+    {en:"Autumm",he:"סתיו"},
+    {en:"Bee",he:"דבורה"},
+    {en:"Careful",he:"זהיר"},
+    {en:"Cucumber",he:"מלפפון"},
+    {en:"Fix",he:"לתקן"},
+    {en:"Grow",he:"לגדול"},
+    {en:"Honey",he:"דבש"},
+    {en:"Onion",he:"בצל"},
+    {en:"Pepper",he:"פלפל"},
+    {en:"Plant",he:"צמח"},
+    {en:"Problem",he:"בעיה"},
+    {en:"Thousand",he:"אלף"},
+    {en:"Vegetable",he:"ירק"},
+    {en:"Battery",he:"סוללה"},
+    {en:"Charge",he:"לטעון"},
+    {en:"Easy",he:"קל"},
+    {en:"Energy",he:"אנרגיה"},
+    {en:"Enviorment",he:"סביבה"},
+    {en:"Everywhere",he:"בכל מקום"},
+    {en:"Full",he:"מלא"},
+    {en:"Hurt",he:"כואב"},
+    {en:"Strong",he:"חזק"},
+    {en:"Them",he:"אותם"},
+    {en:"Throw away",he:"לזרוק"}
+];
+
+let score = 0;
+let highscore = localStorage.getItem("highscore") || 0;
+let lives = 3;
+let current;
+let timerInterval;
+
+document.getElementById("highscore").innerText = highscore;
+
+// ❤️ עדכון חיים
+function updateLives() {
+    document.getElementById("livesDisplay").innerText = "❤️".repeat(lives);
+}
+
+// 🔊 צליל פסילה בלבד
+function playFailSound() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(300, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(200, ctx.currentTime + 0.3);
+
+    gain.gain.setValueAtTime(0.2, ctx.currentTime); // חלש יותר
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    osc.stop(ctx.currentTime + 0.3);
+}
+
+// ⏱️ 30 שניות
+function startTimer() {
+    let time = 100;
+    const bar = document.getElementById("timer");
+
+    clearInterval(timerInterval);
+
+    timerInterval = setInterval(() => {
+        time -= (100 / 300);
+        bar.style.width = time + "%";
+
+        if (time <= 0) {
+            clearInterval(timerInterval);
+            loseLife();
+        }
+    }, 100);
+}
+
+function shuffle(arr) {
+    return arr.sort(() => Math.random() - 0.5);
+}
+
+function newQuestion() {
+    current = words[Math.floor(Math.random() * words.length)];
+    document.getElementById("word").innerText = current.en;
+
+    let options = [current.he];
+
+    while (options.length < 4) {
+        let w = words[Math.floor(Math.random()*words.length)].he;
+        if (!options.includes(w)) options.push(w);
+    }
+
+    options = shuffle(options);
+
+    const div = document.getElementById("answers");
+    div.innerHTML = "";
+
+    options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.className = "answer-btn";
+        btn.innerText = opt;
+
+        btn.onclick = () => checkAnswer(btn, opt);
+
+        div.appendChild(btn);
+    });
+
+    startTimer();
+}
+
+function loseLife() {
+    lives--;
+    updateLives();
+    playFailSound(); // ✅ רק כאן
+
+    if (lives <= 0) {
+        gameOver();
+    } else {
+        setTimeout(newQuestion, 800);
+    }
+}
+
+function checkAnswer(btn, answer) {
+    clearInterval(timerInterval);
+
+    const buttons = document.querySelectorAll(".answer-btn");
+    buttons.forEach(b => b.disabled = true);
+
+    if (answer === current.he) {
+        btn.classList.add("correct");
+        score += 10;
+
+        if (score > highscore) {
+            highscore = score;
+            localStorage.setItem("highscore", highscore);
+        }
+
+    } else {
+        btn.classList.add("wrong");
+        playFailSound(); // ✅ גם בטעות
+
+        lives--;
+        updateLives();
+
+        buttons.forEach(b => {
+            if (b.innerText === current.he) {
+                b.classList.add("correct");
+            }
+        });
+
+        if (lives <= 0) {
+            setTimeout(gameOver, 800);
+            return;
+        }
+
+        setTimeout(newQuestion, 800);
+        return;
+    }
+
+    document.getElementById("score").innerText = score;
+    document.getElementById("highscore").innerText = highscore;
+
+    setTimeout(newQuestion, 1200);
+}
+
+function gameOver() {
+    document.getElementById("game").innerHTML = `
+        <h2>💥 נגמר המשחק!</h2>
+        <p>ניקוד: ${score}</p>
+        <button onclick="location.reload()">שחק שוב</button>
+    `;
+}
+
+updateLives();
+newQuestion();
+</script>
+
+</body>
+</html>
